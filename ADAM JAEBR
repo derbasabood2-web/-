@@ -1,0 +1,518 @@
+mkdir -p .github/workflows
+
+cat > NovaOptimizer.csproj << 'ENDOFFILE'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>NovaOptimizer</AssemblyName>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="8.0.0"/>
+  </ItemGroup>
+</Project>
+ENDOFFILE
+
+cat > App.xaml << 'ENDOFFILE'
+<Application x:Class="NovaGamingOptimizer.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="GameDetector.xaml">
+</Application>
+ENDOFFILE
+
+cat > App.xaml.cs << 'ENDOFFILE'
+using System.Windows;
+using System.Threading.Tasks;
+
+namespace NovaGamingOptimizer
+{
+    public partial class App : Application
+    {
+        protected override async void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            await AutoUpdater.CheckOnStartup();
+        }
+    }
+}
+ENDOFFILE
+
+cat > GameDetector.xaml << 'ENDOFFILE'
+<Window x:Class="NovaGamingOptimizer.GameDetector"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Nova Gaming Optimizer - Game Detector" Height="600" Width="900"
+        Background="#0F0F0F" Foreground="#FFFFFF"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#00FF88"/>
+            <Setter Property="Foreground" Value="#000000"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#00DD7A"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Background="#1A1A1A" Padding="20" BorderThickness="0,0,0,1" BorderBrush="#333">
+            <TextBlock Text="🎮 NOVA GAME DETECTOR" FontSize="24" FontWeight="Black" Foreground="#00FF88" Margin="0,0,0,8"/>
+            <TextBlock Text="Scanning your system for installed games..." FontSize="12" Foreground="#999999"/>
+        </StackPanel>
+        <Grid Grid.Row="1" Padding="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="3*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,15,0">
+                <TextBlock Text="DETECTED GAMES" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,10"/>
+                <ListBox Name="GamesList" Background="#1A1A1A" Foreground="#FFFFFF" BorderBrush="#333" BorderThickness="1" SelectionChanged="GamesList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Padding="8">
+                                <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#00FF88"/>
+                                <TextBlock Text="{Binding Path}" FontSize="10" Foreground="#888888" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+<TextBlock Name="GamesCountLabel" Text="Total: 0 games" Foreground="#999999" Margin="0,10,0,0" FontSize="11"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Background="#1A1A1A" Padding="15" BorderBrush="#333" BorderThickness="1">
+                <TextBlock Text="GAME DETAILS" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,15"/>
+                <TextBlock Text="Name:" Foreground="#00FF88" FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock Name="DetailName" Text="Select a game..." Foreground="#CCCCCC" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <TextBlock Text="Full Path:" Foreground="#00FF88" FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock Name="DetailPath" Text="-" Foreground="#CCCCCC" TextWrapping="Wrap" FontFamily="Courier New" FontSize="10" Margin="0,0,0,12"/>
+                <TextBlock Text="File Size:" Foreground="#00FF88" FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock Name="DetailSize" Text="-" Foreground="#CCCCCC" Margin="0,0,0,12"/>
+                <TextBlock Text="Engine:" Foreground="#00FF88" FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock Name="DetailEngine" Text="Unknown" Foreground="#CCCCCC" Margin="0,0,0,20"/>
+                <Button Name="LaunchButton" Content="🎮 LAUNCH GAME" Click="LaunchButton_Click" IsEnabled="False" Margin="0,0,0,8"/>
+                <Button Name="OpenFolderButton" Content="📁 OPEN FOLDER" Click="OpenFolderButton_Click" IsEnabled="False"/>
+            </StackPanel>
+        </Grid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Background="#1A1A1A" Padding="20" BorderThickness="0,1,0,0" BorderBrush="#333" HorizontalAlignment="Right">
+            <Button Name="RefreshButton" Content="🔄 REFRESH" Click="RefreshButton_Click" Width="120" Margin="0,0,10,0"/>
+            <Button Name="SyncButton" Content="☁️ SYNC TO WEB" Click="SyncButton_Click" Width="140" Margin="0,0,10,0"/>
+            <Button Name="OpenWebButton" Content="🌐 OPEN WEB" Click="OpenWebButton_Click" Width="120"/>
+        </StackPanel>
+    </Grid>
+</Window>
+ENDOFFILE
+
+cat > GameDetector.xaml.cs << 'ENDOFFILE'
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+
+namespace NovaGamingOptimizer
+{
+    public partial class GameDetector : Window
+    {
+        private ObservableCollection<GameInfo> detectedGames = new();
+        private GameInfo selectedGame = null;
+        private readonly HttpClient httpClient = new();
+        private const string API_URL = "http://localhost:3000/api/games/detect";
+
+        public GameDetector()
+        {
+            InitializeComponent();
+            GamesList.ItemsSource = detectedGames;
+            ScanGamesOnStartup();
+        }
+
+        private async void ScanGamesOnStartup() => await ScanInstalledGames();
+
+        private async Task ScanInstalledGames()
+        {
+            try
+            {
+                var all = ScanSteamGames()
+                    .Concat(ScanProgramFiles())
+                    .Concat(ScanWindowsRegistry())
+                    .GroupBy(g => g.Name)
+                    .Select(g => g.First())
+                    .OrderBy(g => g.Name)
+                    .ToList();
+
+                detectedGames.Clear();
+                foreach (var game in all) detectedGames.Add(game);
+                GamesCountLabel.Text = $"Total: {all.Count} games";
+                await SyncWithWebAPI(all);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error: {ex.Message}");
+            }
+        }
+
+        private List<GameInfo> ScanSteamGames()
+        {
+var games = new List<GameInfo>();
+            var steamPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common");
+            if (!Directory.Exists(steamPath)) return games;
+            foreach (var dir in Directory.GetDirectories(steamPath).Take(60))
+            {
+                try
+                {
+                    var exe = Directory.GetFiles(dir, "*.exe", SearchOption.TopDirectoryOnly)
+                        .Where(e => !Path.GetFileName(e).ToLower().Contains("uninstall") && !Path.GetFileName(e).ToLower().Contains("setup"))
+                        .OrderByDescending(e => new FileInfo(e).Length)
+                        .FirstOrDefault();
+                    if (exe == null) continue;
+                    var fi = new FileInfo(exe);
+                    games.Add(new GameInfo { Name = Path.GetFileName(dir), Path = exe, Size = FormatSize(fi.Length), Engine = DetectEngine(Path.GetFileName(dir)), Source = "Steam" });
+                }
+                catch { }
+            }
+            return games;
+        }
+
+        private List<GameInfo> ScanProgramFiles()
+        {
+            var games = new List<GameInfo>();
+            var roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) };
+            var launchers = new[] { "Epic Games", "Ubisoft", "EA Games", "Rockstar Games", "Activision", "GOG Galaxy", "Riot Games", "Battle.net" };
+            foreach (var root in roots)
+                foreach (var launcher in launchers)
+                {
+                    var path = Path.Combine(root, launcher);
+                    if (!Directory.Exists(path)) continue;
+                    foreach (var dir in Directory.GetDirectories(path).Take(20))
+                    {
+                        try
+                        {
+                            var exe = Directory.GetFiles(dir, "*.exe", SearchOption.TopDirectoryOnly)
+                                .Where(e => !Path.GetFileName(e).ToLower().Contains("uninstall"))
+                                .OrderByDescending(e => new FileInfo(e).Length)
+                                .FirstOrDefault();
+                            if (exe == null) continue;
+                            var fi = new FileInfo(exe);
+                            var name = fi.VersionInfo?.ProductName ?? Path.GetFileName(dir);
+                            if (!string.IsNullOrEmpty(name))
+                                games.Add(new GameInfo { Name = name.Trim(), Path = exe, Size = FormatSize(fi.Length), Engine = DetectEngine(name), Source = launcher });
+                        }
+                        catch { }
+                    }
+                }
+            return games;
+        }
+
+        private List<GameInfo> ScanWindowsRegistry()
+        {
+            var games = new List<GameInfo>();
+            try
+            {
+                var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                if (key == null) return games;
+                var keywords = new[] { "game", "steam", "epic", "ubisoft", "ea ", "activision", "2k", "riot" };
+                foreach (var name in key.GetSubKeyNames().Take(150))
+                {
+                    try
+                    {
+                        var sub = key.OpenSubKey(name);
+                        var displayName = sub?.GetValue("DisplayName") as string;
+                        var location = sub?.GetValue("InstallLocation") as string;
+                        if (string.IsNullOrEmpty(displayName) || string.IsNullOrEmpty(location)) continue;
+                        if (!keywords.Any(k => displayName.ToLower().Contains(k))) continue;
+if (!Directory.Exists(location)) continue;
+                        var exe = Directory.GetFiles(location, "*.exe")
+                            .Where(e => !Path.GetFileName(e).ToLower().Contains("uninstall"))
+                            .FirstOrDefault();
+                        if (exe == null) continue;
+                        var fi = new FileInfo(exe);
+                        games.Add(new GameInfo { Name = displayName, Path = exe, Size = FormatSize(fi.Length), Engine = DetectEngine(displayName), Source = "Registry" });
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return games;
+        }
+
+        private string DetectEngine(string name)
+        {
+            var n = name.ToLower();
+            if (n.Contains("valorant") || n.Contains("league")) return "Riot Custom";
+            if (n.Contains("fortnite")) return "Unreal Engine 5";
+            if (n.Contains("cs2") || n.Contains("counter-strike")) return "Source 2";
+            if (n.Contains("gta") || n.Contains("rockstar")) return "RAGE";
+            if (n.Contains("minecraft")) return "Java/Bedrock";
+            if (n.Contains("cyberpunk")) return "REDengine 4";
+            if (n.Contains("elden") || n.Contains("dark souls")) return "Havok";
+            return "Unknown";
+        }
+
+        private string FormatSize(long bytes)
+        {
+            if (bytes <= 0) return "Unknown";
+            string[] s = { "B", "KB", "MB", "GB" };
+            double v = bytes; int i = 0;
+            while (v >= 1024 && i < 3) { v /= 1024; i++; }
+            return $"{v:0.#} {s[i]}";
+        }
+
+        private void GamesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            selectedGame = GamesList.SelectedItem as GameInfo;
+            if (selectedGame == null) return;
+            DetailName.Text = selectedGame.Name;
+            DetailPath.Text = selectedGame.Path;
+            DetailSize.Text = selectedGame.Size;
+            DetailEngine.Text = selectedGame.Engine;
+            LaunchButton.IsEnabled = true;
+            OpenFolderButton.IsEnabled = true;
+        }
+
+        private void LaunchButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (selectedGame != null && File.Exists(selectedGame.Path))
+                Process.Start(new ProcessStartInfo { FileName = selectedGame.Path, UseShellExecute = true });
+        }
+
+        private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (selectedGame != null) Process.Start("explorer.exe", Path.GetDirectoryName(selectedGame.Path));
+        }
+
+        private void RefreshButton_Click(object sender, RoutedEventArgs e) => _ = ScanInstalledGames();
+
+        private async Task SyncWithWebAPI(List<GameInfo> games)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(games);
+                var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+                await httpClient.PostAsync(API_URL, content);
+            }
+            catch { }
+        }
+
+        private void SyncButton_Click(object sender, RoutedEventArgs e) => _ = SyncWithWebAPI(detectedGames.ToList());
+
+        private void OpenWebButton_Click(object sender, RoutedEventArgs e)
+            => Process.Start(new ProcessStartInfo { FileName = "http://localhost:3000", UseShellExecute = true });
+    }
+
+    public class GameInfo
+    {
+        public string Name { get; set; }
+        public string Path { get; set; }
+        public string Size { get; set; }
+        public string Engine { get; set; }
+        public string Source { get; set; }
+    }
+}
+ENDOFFILE
+
+cat > AutoUpdater.xaml << 'ENDOFFILE'
+<Window x:Class="NovaGamingOptimizer.AutoUpdater"
+xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Nova Optimizer — Update" Height="320" Width="520"
+        Background="#0F0F0F" Foreground="#FFFFFF"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
+    <Grid Margin="30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock x:Name="TitleText" Text="🔄 Checking for Updates..." FontSize="20" FontWeight="Black" Foreground="#00FF88"/>
+            <TextBlock x:Name="SubText" Text="Please wait..." FontSize="12" Foreground="#999999" Margin="0,6,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="#1A1A1A" BorderBrush="#333" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="Current Version:" Foreground="#888" FontSize="12" Width="140"/>
+                    <TextBlock x:Name="CurrentVersionText" Text="v1.0.0" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" FontFamily="Courier New"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="Latest Version:" Foreground="#888" FontSize="12" Width="140"/>
+                    <TextBlock x:Name="LatestVersionText" Text="Checking..." Foreground="#00FF88" FontSize="12" FontWeight="Bold" FontFamily="Courier New"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Status:" Foreground="#888" FontSize="12" Width="140"/>
+                    <TextBlock x:Name="StatusText" Text="Checking..." Foreground="#FFAA00" FontSize="12" FontWeight="Bold"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <ProgressBar x:Name="ProgressBar" Grid.Row="2" Height="6" Margin="0,0,0,16"
+                     Background="#1A1A1A" Foreground="#00FF88" BorderThickness="0"
+                     Minimum="0" Maximum="100" Value="0" IsIndeterminate="True"/>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="SkipButton" Content="Skip" Click="SkipButton_Click"
+                    Background="#1A1A1A" Foreground="#888" BorderBrush="#333" BorderThickness="1" Padding="20,10" Margin="0,0,10,0"/>
+            <Button x:Name="UpdateButton" Content="Download Update" Click="UpdateButton_Click"
+                    Background="#00FF88" Foreground="#000" BorderThickness="0" Padding="20,10" FontWeight="Bold" IsEnabled="False"/>
+        </StackPanel>
+    </Grid>
+</Window>
+ENDOFFILE
+
+cat > AutoUpdater.xaml.cs << 'ENDOFFILE'
+using System;
+using System.Diagnostics;
+using System.Net.Http;
+using System.Reflection;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+
+namespace NovaGamingOptimizer
+{
+    public partial class AutoUpdater : Window
+    {
+        private const string VERSION_URL = "https://raw.githubusercontent.com/hlmt311/nova-optimizer/main/version.json";
+        private const string DOWNLOAD_URL = "https://github.com/hlmt311/nova-optimizer/releases/latest";
+        private readonly string currentVersion;
+
+        public AutoUpdater()
+        {
+            InitializeComponent();
+            currentVersion = GetCurrentVersion();
+            CurrentVersionText.Text = currentVersion;
+            Loaded += async (_, _) => await CheckForUpdate();
+        }
+
+        private string GetCurrentVersion()
+        {
+            var v = Assembly.GetExecutingAssembly().GetName().Version;
+            return $"v{v?.Major}.{v?.Minor}.{v?.Build}";
+        }
+GitHub
+Releases · hlmt311/nova-optimizer
+
+Contribute to hlmt311/nova-optimizer development by creating an account on GitHub.
+
+private async Task CheckForUpdate()
+        {
+            try
+            {
+                using var client = new HttpClient();
+                client.Timeout = TimeSpan.FromSeconds(10);
+                var json = await client.GetStringAsync(VERSION_URL);
+                var data = JsonSerializer.Deserialize<VersionInfo>(json);
+                var latest = data?.version ?? currentVersion;
+                LatestVersionText.Text = latest;
+                ProgressBar.IsIndeterminate = false;
+                ProgressBar.Value = 100;
+
+                if (Version.Parse(latest.TrimStart('v')) > Version.Parse(currentVersion.TrimStart('v')))
+                {
+                    TitleText.Text = "🚀 Update Available!";
+                    SubText.Text = $"Nova Optimizer {latest} is ready.";
+                    StatusText.Text = "New Version Available";
+                    StatusText.Foreground = System.Windows.Media.Brushes.LimeGreen;
+                    UpdateButton.IsEnabled = true;
+                    UpdateButton.Content = $"Download {latest}";
+                }
+                else
+                {
+                    TitleText.Text = "✅ You're Up to Date!";
+                    StatusText.Text = "Up to Date";
+                    StatusText.Foreground = System.Windows.Media.Brushes.LimeGreen;
+                    SkipButton.Content = "Close";
+                    await Task.Delay(2000);
+                    Close();
+                }
+            }
+            catch
+            {
+                TitleText.Text = "⚠️ Could not check for updates";
+                ProgressBar.IsIndeterminate = false;
+                SkipButton.Content = "Close";
+            }
+        }
+
+        private void UpdateButton_Click(object sender, RoutedEventArgs e)
+        {
+            Process.Start(new ProcessStartInfo { FileName = DOWNLOAD_URL, UseShellExecute = true });
+            Close();
+        }
+
+        private void SkipButton_Click(object sender, RoutedEventArgs e) => Close();
+
+        public static async Task CheckOnStartup()
+        {
+            try
+            {
+                using var client = new HttpClient();
+                client.Timeout = TimeSpan.FromSeconds(8);
+                var json = await client.GetStringAsync(VERSION_URL);
+                var data = JsonSerializer.Deserialize<VersionInfo>(json);
+                var latest = data?.version ?? "";
+                var current = Assembly.GetExecutingAssembly().GetName().Version;
+                var currentStr = $"v{current?.Major}.{current?.Minor}.{current?.Build}";
+                if (!string.IsNullOrEmpty(latest) && Version.Parse(latest.TrimStart('v')) > Version.Parse(currentStr.TrimStart('v')))
+                    new AutoUpdater().Show();
+            }
+            catch { }
+        }
+    }
+
+    public class VersionInfo
+    {
+        public string version { get; set; } = "";
+        public string notes { get; set; } = "";
+    }
+}
+ENDOFFILE
+
+cat > version.json << 'ENDOFFILE'
+{
+  "version": "v1.0.0",
+  "notes": "Initial release",
+  "date": "2025-03-17"
+}
+ENDOFFILE
+
+cat > .github/workflows/build.yml << 'ENDOFFILE'
+name: Build Nova Optimizer
+on:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '8.0.x'
+    - name: Build EXE
+      run: dotnet publish NovaOptimizer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./output
+    - name: Upload EXE
+      uses: actions/upload-artifact@v4
+      with:
+        name: NovaOptimizer-EXE
+        path: ./output/NovaOptimizer.exe
+ENDOFFILE
+
+git add .
+git commit -m "Nova Optimizer v1.0.0 - Full source code"
+git push
+
